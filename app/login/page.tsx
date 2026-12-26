@@ -5,9 +5,6 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 
-const LOGIN_USERNAME = "metalworkadmin";
-const LOGIN_PASSWORD = "metalworkadmin@2027";
-
 const highlights = [
   ["Sales Intelligence", "Track sales performance, revenue and growth trends."],
   ["Operational Overview", "Monitor business operations and key performance indicators."],
@@ -20,18 +17,32 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
+    setSubmitting(true);
 
-    if (username.trim() !== LOGIN_USERNAME || password !== LOGIN_PASSWORD) {
-      setError("The username or password is incorrect.");
-      return;
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+
+      const payload = await response.json() as { error?: string };
+      if (!response.ok) {
+        setError(payload.error || "The username or password is incorrect.");
+        return;
+      }
+
+      router.replace("/modules");
+    } catch {
+      setError("Unable to sign in. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-
-    sessionStorage.setItem("factoryos-demo-session", "true");
-    sessionStorage.setItem("factoryos-user", LOGIN_USERNAME);
-    router.push("/modules");
   }
 
   return (
@@ -81,7 +92,7 @@ export default function LoginPage() {
 
             {error && <p className="metal-login-error" role="alert">{error}</p>}
 
-            <motion.button type="submit" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="metal-login-submit">Sign in <ArrowRight size={18} /></motion.button>
+            <motion.button type="submit" disabled={submitting} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="metal-login-submit disabled:cursor-not-allowed disabled:opacity-60">{submitting ? "Signing in..." : "Sign in"} {!submitting && <ArrowRight size={18} />}</motion.button>
           </form>
 
           <p className="metal-login-footer">BUSINESS INTELLIGENCE</p>

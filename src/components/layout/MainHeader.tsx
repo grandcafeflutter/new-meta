@@ -55,7 +55,7 @@ export default function MainHeader() {
           {menuOpen && <div className="launcher-dropdown">
             <button onClick={() => setMenuOpen(false)}><User size={16} /> My Profile</button>
             <button onClick={() => setMenuOpen(false)}><Settings size={16} /> Account Settings</button>
-            <button className="logout-item" onClick={() => { sessionStorage.removeItem("factoryos-demo-session"); sessionStorage.removeItem("factoryos-user"); setMenuOpen(false); router.push("/login"); }}><LogOut size={16} /> Logout</button>
+            <button className="logout-item" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); setMenuOpen(false); router.replace("/login"); }}><LogOut size={16} /> Logout</button>
           </div>}
         </div>
       </div>
