@@ -78,9 +78,14 @@ export async function GET(request: NextRequest) {
       ...row,
       "INVOICE TYPE": "Spare Parts Return",
       "NET AMOUNT": row.gross_amount ?? 0,
+      QTY: row.quantity ?? 0,
       invoice_id: row.return_invoice_id,
-      customer_name: customerMap.get(normalizeCode(row.customer_code))?.customer_name || normalizeCode(row.customer_code) || "",
-      product_name: productMap.get(String(row.product_code ?? "").toUpperCase())?.product_name || row.product_code || "",
+      CUSTOMER: customerMap.get(normalizeCode(row.customer_code))?.customer_name || normalizeCode(row.customer_code) || "",
+      PRODUCT: productMap.get(String(row.product_code ?? "").toUpperCase())?.product_name || row.product_code || "",
+      BRANCH: row.branch ?? customerMap.get(normalizeCode(row.customer_code))?.branch ?? accountMap.get(String(row.sales_account_no ?? ""))?.branch ?? "",
+      "PRODUCT CLASSIFICATION": productMap.get(String(row.product_code ?? "").toUpperCase())?.product_classification ?? "",
+      "CLASSIFICATION TYPE": productMap.get(String(row.product_code ?? "").toUpperCase())?.classification_type ?? productMap.get(String(row.product_code ?? "").toUpperCase())?.product_classification ?? "",
+      MANUFACTURER: productMap.get(String(row.product_code ?? "").toUpperCase())?.manufacturer ?? "",
       "SALES ACCOUNT": row.sales_account_no ?? "",
     }));
     return Response.json({ source, data, returnData, total: data.length });

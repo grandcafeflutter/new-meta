@@ -286,10 +286,11 @@ export default function ReportsPage() {
     if (!hasRowsForYear) setYearSelections([]);
   }, [customerType, rows, selected, yearSelections]);
 
-  const report = useMemo(() => {
+  const salesReport = useMemo(() => {
     const branchReport = selected === "branches"; const spare = selected === "spare-sales" || selected === "spare-parts" || (selected === "customers" && customerType === "Spare Parts");
     const selectedRows = rows.filter((row) => { const date = field(row, "DATE", "Date"); const type = field(row, "INVOICE TYPE", "Invoice Type") || "Product"; return (branchReport ? type === customerType : type === (spare ? "Spare Parts" : "Product")) && (yearSelections.length === 0 || yearSelections.includes(date.slice(0, 4))) && (month === "all" || date.slice(5, 7) === month) && (filters.agent.length === 0 || filters.agent.includes(filterValue(row, "SALESPERSON", "SALES PERSON"))) && (filters.customer.length === 0 || filters.customer.includes(filterValue(row, "CUSTOMER", "Customer name"))) && (filters.classification.length === 0 || filters.classification.includes(filterValue(row, "CLASSIFICATION TYPE", "Classification Type"))) && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product"))) && (filters.manufacturer.length === 0 || filters.manufacturer.includes(filterValue(row, "MANUFACTURER", "MANUFACTURE"))) && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch"))); });
-    const returnTotal = spare ? returnRows.filter((row) => { const date = field(row, "DATE", "Date"); return (yearSelections.length === 0 || yearSelections.includes(date.slice(0, 4))) && (month === "all" || date.slice(5, 7) === month) && (filters.customer.length === 0 || filters.customer.includes(filterValue(row, "CUSTOMER", "Customer name"))) && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product"))) && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch"))); }).reduce((sum, row) => sum + num(row["NET AMOUNT"] ?? row["Net Amount"]), 0) : 0;
+    const filteredReturnRows = spare ? returnRows.filter((row) => { const date = field(row, "DATE", "Date"); return (yearSelections.length === 0 || yearSelections.includes(date.slice(0, 4))) && (month === "all" || date.slice(5, 7) === month) && (filters.customer.length === 0 || filters.customer.includes(filterValue(row, "CUSTOMER", "Customer name"))) && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product"))) && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch"))); }) : [];
+    const returnTotal = filteredReturnRows.reduce((sum, row) => sum + num(row["NET AMOUNT"] ?? row["Net Amount"]), 0);
 
     const maps = Object.fromEntries(["branches", "classification", "engineers", "manufacturers", "products"].map((key) => [key, new Map<string, number>()])) as Record<string, Map<string, number>>; const productDetails = new Map<string, ProductSummary>();
 
@@ -298,6 +299,66 @@ export default function ReportsPage() {
     const customerProductSales = new Map<string, number>(); const customerSparePartsSales = new Map<string, number>(); const firstCustomerDates = new Map<string, string>(); rows.filter((row) => { const type = field(row, "INVOICE TYPE", "Invoice Type") || "Product"; return type === customerType && (filters.classification.length === 0 || filters.classification.includes(filterValue(row, "CLASSIFICATION TYPE", "Classification Type"))) && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product"))) && (filters.manufacturer.length === 0 || filters.manufacturer.includes(filterValue(row, "MANUFACTURER", "MANUFACTURE"))) && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch"))); }).forEach((row) => { const customer = filterValue(row, "CUSTOMER", "Customer name"); const date = field(row, "DATE", "Date"); if (customer && date && (!firstCustomerDates.has(customer) || date < (firstCustomerDates.get(customer) ?? date))) firstCustomerDates.set(customer, date); }); const onboarding = new Map<string, number>(); firstCustomerDates.forEach((date) => { const dateYear = date.slice(0, 4); const dateMonth = date.slice(5, 7); if (yearSelections.length > 0 && !yearSelections.includes(dateYear)) return; let label = dateYear; if (yearSelections.length === 1) { if (month !== "all" && dateMonth !== month) return; label = month === "all" ? monthNames[Number(dateMonth) - 1] ?? dateMonth : date.slice(8, 10); } onboarding.set(label, (onboarding.get(label) ?? 0) + 1); }); const customerOnboarding = [...onboarding.entries()].map(([name, value]) => ({ name, value })); if (selected === "customers" && filters.customer.length) rows.filter((row) => { const date = field(row, "DATE", "Date"); const type = field(row, "INVOICE TYPE", "Invoice Type"); return (type === "Product" || type === "Spare Parts") && (yearSelections.length === 0 || yearSelections.includes(date.slice(0, 4))) && (month === "all" || date.slice(5, 7) === month) && filters.customer.includes(filterValue(row, "CUSTOMER", "Customer name")) && (filters.classification.length === 0 || filters.classification.includes(filterValue(row, "CLASSIFICATION TYPE", "Classification Type"))) && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product"))) && (filters.manufacturer.length === 0 || filters.manufacturer.includes(filterValue(row, "MANUFACTURER", "MANUFACTURE"))) && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch"))); }).forEach((row) => { const product = field(row, "PRODUCT", "Product") || field(row, "PRODUCT CODE", "Product Code") || "Unspecified"; const target = field(row, "INVOICE TYPE", "Invoice Type") === "Spare Parts" ? customerSparePartsSales : customerProductSales; target.set(product, (target.get(product) ?? 0) + num(row["NET AMOUNT"] ?? row["Net Amount"])); }); const teamByBranchDetails = [...teamByBranch.entries()].map(([branch, members]) => ({ branch, members: members.size })).sort((first, second) => second.members - first.members); const branchTrendData = [...branchTrend.entries()].sort(([first], [second]) => first.localeCompare(second)).map(([period, values]) => ({ period, ...Object.fromEntries(values) })); const branchNames = [...branchDetails.keys()].sort(); const rank = (map: Map<string, number>, limit: number, truncate = true): Datum[] => [...map.entries()].sort(([, first], [, second]) => second - first).slice(0, limit).map(([name, value]) => ({ name: truncate && name.length > 26 ? `${name.slice(0, 26)}…` : name, value }));
     return { customerOnboarding, teamMembers: teamMembers.size, teamByBranch: teamByBranchDetails, branchTrend: branchTrendData, branchNames, branchDetails: branchNames.map((branch) => ({ branch, customers: branchDetails.get(branch)?.customers.size ?? 0, sales: branchDetails.get(branch)?.invoices.size ?? 0, netSales: branchDetails.get(branch)?.sales ?? 0 })), total: selectedRows.reduce((sum, row) => sum + num(row["NET AMOUNT"] ?? row["Net Amount"]), 0), returnTotal, invoices: invoices.size, customers: customers.size, quantity, classificationBody: [...maps.classification.entries()].find(([name]) => name.toLowerCase() === "body")?.[1] ?? 0, classificationSpareParts: [...maps.classification.entries()].find(([name]) => name.toLowerCase() === "spare parts")?.[1] ?? 0, classificationCommercial: [...maps.classification.entries()].find(([name]) => name.toLowerCase() === "commercial")?.[1] ?? 0, branches: rank(maps.branches, 5), classifications: rank(maps.classification, 8), engineers: rank(maps.engineers, 7), manufacturers: rank(maps.manufacturers, 8), products: [...productDetails.values()].sort((first, second) => second.sales - first.sales).slice(0, 10).map((product) => ({ name: `${product.name} (Qty: ${product.quantity.toLocaleString()})`, value: product.sales })), productDetails: [...productDetails.values()].sort((first, second) => second.sales - first.sales).slice(0, 20), topInvoices: [...invoiceDetails.values()].sort((first, second) => second.sales - first.sales).slice(0, 10), topCustomerDetails: [...customerDetails.values()].map((item) => ({ customer: item.customer, invoices: item.invoices.size, quantity: item.quantity, sales: item.sales })).sort((first, second) => second.sales - first.sales).slice(0, 20), topCustomers: rank(customerSales, 20, false), customerInvoices: rank(invoiceSales, 20, false), customerProducts: rank(customerProductSales, 20, false), customerSpareParts: rank(customerSparePartsSales, 20, false), trend: yearSelections.length !== 1 ? [...trend.entries()].sort(([first], [second]) => first.localeCompare(second)).map(([yearKey, sales]) => ({ month: yearKey, sales })) : month === "all" ? months.map((monthKey, index) => ({ month: monthNames[index], sales: trend.get(`${year}-${monthKey}`) ?? 0 })) : Array.from({ length: new Date(Number(year), Number(month), 0).getDate() }, (_, index) => { const day = String(index + 1).padStart(2, "0"); return { month: day, sales: trend.get(`${year}-${month}-${day}`) ?? 0 }; }) };
   }, [customerType, filters, month, returnRows, rows, selected, year, yearSelections]);
+
+  const report = useMemo(() => {
+    const spareReport = selected === "spare-sales" || selected === "spare-parts" || ((selected === "customers" || selected === "branches") && customerType === "Spare Parts");
+    if (!spareReport) return salesReport;
+    const relevantReturns = returnRows.filter((row) => {
+      const date = field(row, "DATE", "Date");
+      return (yearSelections.length === 0 || yearSelections.includes(date.slice(0, 4)))
+        && (month === "all" || date.slice(5, 7) === month)
+        && (filters.customer.length === 0 || filters.customer.includes(filterValue(row, "CUSTOMER", "Customer name")))
+        && (filters.classification.length === 0 || filters.classification.includes(filterValue(row, "CLASSIFICATION TYPE", "Classification Type")))
+        && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product")))
+        && (filters.manufacturer.length === 0 || filters.manufacturer.includes(filterValue(row, "MANUFACTURER", "MANUFACTURE")))
+        && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch")));
+    });
+    const amount = (row: Row) => num(row["NET AMOUNT"] ?? row["Net Amount"]);
+    const quantity = (row: Row) => num(row.QTY ?? row["Qty."] ?? row.Qty);
+    const group = (key: (row: Row) => string) => {
+      const totals = new Map<string, number>();
+      relevantReturns.forEach((row) => totals.set(key(row), (totals.get(key(row)) ?? 0) + amount(row)));
+      return totals;
+    };
+    const deduct = (items: Datum[], totals: Map<string, number>) => items.map((item) => {
+      const exact = totals.get(item.name);
+      const decorated = exact === undefined ? [...totals.entries()].find(([name]) => item.name.startsWith(`${name} (Qty:`))?.[1] : exact;
+      return { ...item, value: item.value - (decorated ?? 0) };
+    });
+    const returnTotal = relevantReturns.reduce((sum, row) => sum + amount(row), 0);
+    const returnQuantity = relevantReturns.reduce((sum, row) => sum + quantity(row), 0);
+    const returnTrend = group((row) => {
+      const date = field(row, "DATE", "Date");
+      return year === "all" ? date.slice(0, 4) : month === "all" ? date.slice(0, 7) : date.slice(0, 10);
+    });
+    const trend = salesReport.trend.map((entry) => ({ ...entry, sales: Number(entry.sales) - (returnTrend.get(String(entry.month)) ?? 0) }));
+    const branchReturns = group((row) => filterValue(row, "BRANCH", "Branch"));
+    const classificationReturns = group((row) => canonicalClassification(filterValue(row, "CLASSIFICATION TYPE", "Classification Type")));
+    const customerReturns = group((row) => filterValue(row, "CUSTOMER", "Customer name"));
+    const productReturns = group((row) => filterValue(row, "PRODUCT", "Product"));
+    const adjustedBranchDetails = salesReport.branchDetails.map((branch) => ({ ...branch, netSales: branch.netSales - (branchReturns.get(branch.branch) ?? 0) }));
+    const adjustedCustomerDetails = salesReport.topCustomerDetails.map((customer) => ({ ...customer, sales: customer.sales - (customerReturns.get(customer.customer) ?? 0), quantity: customer.quantity - relevantReturns.filter((row) => filterValue(row, "CUSTOMER", "Customer name") === customer.customer).reduce((sum, row) => sum + quantity(row), 0) })).sort((first, second) => second.sales - first.sales);
+    const adjustedProductDetails = salesReport.productDetails.map((product) => {
+      const matchingReturns = relevantReturns.filter((row) => field(row, "PRODUCT CODE", "Product Code") === product.code || filterValue(row, "PRODUCT", "Product") === product.name);
+      return { ...product, sales: product.sales - matchingReturns.reduce((sum, row) => sum + amount(row), 0), quantity: product.quantity - matchingReturns.reduce((sum, row) => sum + quantity(row), 0) };
+    }).sort((first, second) => second.sales - first.sales);
+    return {
+      ...salesReport,
+      returnTotal,
+      quantity: salesReport.quantity - returnQuantity,
+      trend,
+      branches: deduct(salesReport.branches, branchReturns),
+      branchDetails: adjustedBranchDetails,
+      classifications: deduct(salesReport.classifications, classificationReturns),
+      classificationSpareParts: salesReport.classificationSpareParts - (classificationReturns.get("Spare Parts") ?? 0),
+      classificationCommercial: salesReport.classificationCommercial - (classificationReturns.get("Commercial") ?? 0),
+      topCustomers: deduct(salesReport.topCustomers, customerReturns),
+      topCustomerDetails: adjustedCustomerDetails,
+      products: deduct(salesReport.products, productReturns),
+      productDetails: adjustedProductDetails,
+      total: salesReport.total,
+    };
+  }, [customerType, filters, month, returnRows, salesReport, selected, year, yearSelections]);
 
   const spareProductDetails = useMemo<ProductSummary[]>(() => {
     if (selected !== "spare-sales") return [];
@@ -325,8 +386,26 @@ export default function ReportsPage() {
       summary.sales += num(row["NET AMOUNT"] ?? row["Net Amount"]);
       details.set(productKey, summary);
     });
+    returnRows.filter((row) => {
+      const date = field(row, "DATE", "Date");
+      return (yearSelections.length === 0 || yearSelections.includes(date.slice(0, 4)))
+        && (month === "all" || date.slice(5, 7) === month)
+        && (filters.customer.length === 0 || filters.customer.includes(filterValue(row, "CUSTOMER", "Customer name")))
+        && (filters.classification.length === 0 || filters.classification.includes(filterValue(row, "CLASSIFICATION TYPE", "Classification Type")))
+        && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product")))
+        && (filters.manufacturer.length === 0 || filters.manufacturer.includes(filterValue(row, "MANUFACTURER", "MANUFACTURE")))
+        && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch")));
+    }).forEach((row) => {
+      const productCode = field(row, "PRODUCT CODE", "Product Code") || "Unspecified";
+      const productName = field(row, "PRODUCT", "Product") || "Unspecified";
+      const productKey = productCode !== "Unspecified" ? productCode : productName;
+      const summary = details.get(productKey);
+      if (!summary) return;
+      summary.quantity -= num(row.QTY ?? row["Qty."] ?? row.Qty);
+      summary.sales -= num(row["NET AMOUNT"] ?? row["Net Amount"]);
+    });
     return [...details.values()].sort((first, second) => second.sales - first.sales).slice(0, 50);
-  }, [filters, month, rows, selected, yearSelections]);
+  }, [filters, month, returnRows, rows, selected, yearSelections]);
 
   const onboardingCustomers = useMemo<OnboardingCustomer[]>(() => {
     if (selected !== "customers") return [];
@@ -489,8 +568,23 @@ export default function ReportsPage() {
       if (!current.branches?.includes(branch)) current.branches?.push(branch);
       map.set(customer, current);
     });
+    if (customerType === "Spare Parts") returnRows.filter((row) => {
+      const date = field(row, "DATE", "Date");
+      return customerSalesYears.includes(Number(date.slice(0, 4)))
+        && (month === "all" || date.slice(5, 7) === month)
+        && (filters.product.length === 0 || filters.product.includes(filterValue(row, "PRODUCT", "Product")))
+        && (filters.manufacturer.length === 0 || filters.manufacturer.includes(filterValue(row, "MANUFACTURER", "MANUFACTURE")))
+        && (filters.branch.length === 0 || filters.branch.includes(filterValue(row, "BRANCH", "Branch")))
+        && (filters.classification.length === 0 || filters.classification.includes(filterValue(row, "CLASSIFICATION TYPE", "Classification Type")));
+    }).forEach((row) => {
+      const customer = filterValue(row, "CUSTOMER", "Customer name");
+      const yearValue = field(row, "DATE", "Date").slice(0, 4);
+      const current = map.get(customer) ?? { customer, code: "", salesByYear: {}, products: [], branches: [] };
+      current.salesByYear[yearValue] = (current.salesByYear[yearValue] ?? 0) - num(row["NET AMOUNT"] ?? row["Net Amount"]);
+      map.set(customer, current);
+    });
     return [...map.values()].sort((first, second) => customerSalesYears.reduce((sum, yearValue) => sum + (second.salesByYear[String(yearValue)] ?? 0) - (first.salesByYear[String(yearValue)] ?? 0), 0));
-  }, [customerSalesYears, customerType, filters.branch, filters.manufacturer, filters.product, month, rows]);
+  }, [customerSalesYears, customerType, filters.branch, filters.classification, filters.manufacturer, filters.product, month, returnRows, rows]);
   useEffect(() => {
     if (typeof document === "undefined" || loading) return;
     document.body.dataset.factoryosReport = JSON.stringify({
@@ -533,14 +627,25 @@ export default function ReportsPage() {
     rows.filter((row) => field(row, "INVOICE TYPE", "Invoice Type") === customerType && (yearSelections.length === 0 || yearSelections.includes(field(row, "DATE", "Date").slice(0, 4))) && (month === "all" || field(row, "DATE", "Date").slice(5, 7) === month)).forEach((row) => {
       const customer = filterValue(row, "CUSTOMER", "Customer name"); const current = map.get(customer) ?? { customer, invoices: new Set<string>(), quantity: 0, sales: 0 }; const invoice = field(row, "SALES INVOICE", "Sales Invoice"); if (invoice) current.invoices.add(invoice); current.quantity += num(row.QTY ?? row["Qty."] ?? row.Qty); current.sales += num(row["NET AMOUNT"] ?? row["Net Amount"]); map.set(customer, current);
     });
+    if (customerType === "Spare Parts") returnRows.filter((row) => {
+      const date = field(row, "DATE", "Date");
+      return (yearSelections.length === 0 || yearSelections.includes(date.slice(0, 4)))
+        && (month === "all" || date.slice(5, 7) === month);
+    }).forEach((row) => {
+      const customer = filterValue(row, "CUSTOMER", "Customer name");
+      const current = map.get(customer) ?? { customer, invoices: new Set<string>(), quantity: 0, sales: 0 };
+      current.quantity -= num(row.QTY ?? row["Qty."] ?? row.Qty);
+      current.sales -= num(row["NET AMOUNT"] ?? row["Net Amount"]);
+      map.set(customer, current);
+    });
     return [...map.values()].map((item) => ({ customer: item.customer, invoices: item.invoices.size, quantity: item.quantity, sales: item.sales })).sort((first, second) => second.sales - first.sales);
-  }, [customerType, month, rows, year, yearSelections]);
+  }, [customerType, month, returnRows, rows, year, yearSelections]);
   const visibleAllCustomers = allCustomerRows.filter((item) => item.customer.toLowerCase().includes(customerTableSearch.toLowerCase().trim()));
   const years = [...new Set(rows.filter((row) => field(row, "INVOICE TYPE", "Invoice Type") === (selected === "customers" || selected === "branches" ? customerType : selected === "spare-sales" || selected === "spare-parts" ? "Spare Parts" : "Product")).map((row) => field(row, "DATE", "Date").slice(0, 4)).filter((value) => ["2022", "2023", "2024", "2025", "2026"].includes(value)))].sort((first, second) => second.localeCompare(first));
   const active = menu.find((item) => item.id === selected) ?? menu[0]; const isSpareReport = selected === "spare-sales" || selected === "spare-parts";
   const filterLabels: Array<[keyof Filters, string]> = [["agent", "Sales Agent"], ["customer", "Customer"], ["branch", "Branch"], ["classification", "Classification Type"], ["product", "Product"], ["manufacturer", "Manufacturer"]];
   const chart = (data: Datum[], color: string, labelWidth = 155, leftMargin = 8, tickSize = 10) => { const total = data.reduce((sum, entry) => sum + Number(entry.value), 0) || 1; const percentageOnly = color === "#34d399"; const percentageTotal = percentageOnly ? report.total || 1 : total; return <ResponsiveContainer width="100%" height="100%"><BarChart data={data} layout="vertical" margin={{ left: leftMargin, right: 96 }}><CartesianGrid stroke="#ffffff12" horizontal={false} /><XAxis type="number" hide /><YAxis type="category" dataKey="name" width={labelWidth} tick={{ fill: "#94a3b8", fontSize: tickSize }} /><Tooltip formatter={(value) => percentageOnly ? `${((Number(value) / percentageTotal) * 100).toFixed(2)}%` : chartAmount(Number(value))} /><Bar dataKey="value" fill={color} radius={[0, 6, 6, 0]}><LabelList dataKey="value" position="right" formatter={(value) => percentageOnly ? `${((Number(value) / percentageTotal) * 100).toFixed(2)}%` : chartAmount(Number(value))} fill="#94a3b8" fontSize={10} />{!percentageOnly && <LabelList dataKey="value" position="insideRight" formatter={(value) => `${((Number(value) / total) * 100).toFixed(0)}%`} fill="#07130e" fontSize={10} fontWeight={700} />}</Bar></BarChart></ResponsiveContainer>; };
-  const stats = [{ label: "Net sales", display: money(report.total), icon: CircleDollarSign }, { label: "Gross - Net", display: money(report.returnTotal), icon: CircleDollarSign }, { label: "Invoices", display: report.invoices.toLocaleString(), icon: FileText }, { label: "Customers", display: report.customers.toLocaleString(), icon: Users }, { label: "Quantity", display: report.quantity.toLocaleString(), icon: ShoppingCart }];
+  const stats = [{ label: "Net sales", display: money(report.total), icon: CircleDollarSign }, { label: "Final amount", display: money(report.total - report.returnTotal), icon: CircleDollarSign }, { label: "Invoices", display: report.invoices.toLocaleString(), icon: FileText }, { label: "Customers", display: report.customers.toLocaleString(), icon: Users }, { label: "Quantity", display: report.quantity.toLocaleString(), icon: ShoppingCart }];
   const trendTotal = report.trend.reduce((sum, entry) => sum + Number(entry.sales), 0) || 1;
 
   const exportPdf = async () => {
