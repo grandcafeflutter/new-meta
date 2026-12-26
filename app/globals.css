@@ -843,6 +843,7 @@ button.group:has(> h3)::after {
 .workspace-products { --card-glow: rgba(80, 255, 180, 0.16); }
 .workspace-branches { --card-glow: rgba(160, 255, 100, 0.15); }
 .workspace-reports { --card-glow: rgba(0, 230, 180, 0.17); }
+
 .workspace-team { --card-glow: rgba(0, 255, 180, 0.15); }
 
 .workspace-icon { display: grid; width: 53px; height: 53px; place-items: center; border: 1px solid rgba(150, 255, 210, 0.3); border-radius: 15px; color: #003e29; background: linear-gradient(135deg, #8bffd0, #00ce8a); box-shadow: 0 0 30px rgba(0, 255, 160, 0.2); transition: transform 0.35s ease; }
