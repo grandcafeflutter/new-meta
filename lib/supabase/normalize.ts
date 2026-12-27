@@ -75,6 +75,9 @@ export function toSparePartSaleRecord(row: DatabaseRow) {
 
 export function toSparePartReturnRecord(row: DatabaseRow) {
   return {
+    source_file: value(row, "source_file", "SOURCE FILE") || "Spare Parts Sales Return.xlsx",
+    source_sheet: value(row, "source_sheet", "SOURCE SHEET") || "Sheet1",
+    source_row: numberValue(row, "source_row", "SOURCE ROW") ?? 0,
     transaction_date: value(row, "transaction_date", "DATE", "Date"),
     return_invoice_id: value(row, "return_invoice_id", "invoice_id", "SALES INVOICE", "Sales Invoice"),
     customer_code: value(row, "customer_code", "CUSTOMER CODE"),

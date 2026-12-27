@@ -6,6 +6,9 @@ import * as XLSX from "xlsx";
 import { normalizeDatabaseRow, toSparePartReturnRecord } from "@/lib/supabase/normalize";
 
 type ReturnRow = {
+  source_file?: string;
+  source_sheet?: string;
+  source_row?: number;
   DATE: string;
   "SALES INVOICE": string;
   "CUSTOMER CODE": string;
@@ -40,6 +43,9 @@ function normalizeDate(value: unknown) {
 
 function parseRows(rawRows: Record<string, unknown>[]) {
   return rawRows.map((row) => ({
+    source_file: text(row.__sourceFile),
+    source_sheet: text(row.__sourceSheet),
+    source_row: Number(row.__sourceRow) || undefined,
     DATE: normalizeDate(row.Date ?? row.DATE),
     "SALES INVOICE": text(row["S. Inv.#"] ?? row["SALES INVOICE"] ?? row["Sales Invoice"]),
     "CUSTOMER CODE": text(row["Customer Code"]),
@@ -128,7 +134,14 @@ export default function SalesReturns({ yearFilter, monthFilter }: { yearFilter: 
         const headerIndex = matrix.findIndex((row) => row.some((cell) => text(cell).toLowerCase() === "s. inv.#"));
         if (headerIndex < 0) return [];
         const headers = matrix[headerIndex].map((cell) => text(cell));
-        return matrix.slice(headerIndex + 1).filter((row) => row.some((cell) => text(cell))).map((row) => Object.fromEntries(headers.map((header, index) => [header, row[index] ?? ""])));
+        return matrix.slice(headerIndex + 1)
+          .filter((row) => row.some((cell) => text(cell)))
+          .map((row, index) => ({
+            ...Object.fromEntries(headers.map((header, cellIndex) => [header, row[cellIndex] ?? ""])),
+            __sourceFile: file.name,
+            __sourceSheet: sheetName,
+            __sourceRow: headerIndex + index + 2,
+          }));
       });
       if (!rawRows.length) throw new Error("Sales return header row not found. Use the sample format.");
       const imported = parseRows(rawRows);

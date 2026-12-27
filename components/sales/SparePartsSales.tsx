@@ -169,10 +169,12 @@ export default function SparePartsSales({ yearFilter = "all", monthFilter = "all
         current.qty += row.QTY;
         current.netAmount += row["NET AMOUNT"];
       } else {
-        grouped.set(row["SALES INVOICE"], { date: row.DATE, invoice: row["SALES INVOICE"], branch: row.BRANCH, customer: row.CUSTOMER, qty: row.QTY, netAmount: row["NET AMOUNT"] });
+        grouped.set(row["SALES INVOICE"], { date: row.DATE || "", invoice: row["SALES INVOICE"], branch: row.BRANCH, customer: row.CUSTOMER, qty: row.QTY, netAmount: row["NET AMOUNT"] });
       }
     });
-    return [...grouped.values()].sort((a, b) => b.date.localeCompare(a.date));
+    // Some imported rows may not have a valid date. Keep those invoices visible,
+    // but make sorting and the date filters safe for missing values.
+    return [...grouped.values()].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   }, [rows]);
 
   const filtered = useMemo(() => {
@@ -187,8 +189,8 @@ export default function SparePartsSales({ yearFilter = "all", monthFilter = "all
     return invoices.filter((invoice) => matchingInvoiceNumbers.has(invoice.invoice) &&
       (yearFilter === "all" || invoice.date.slice(0, 4) === yearFilter) &&
       (monthFilter === "all" || invoice.date.slice(5, 7) === monthFilter) &&
-      (!fromDate || invoice.date >= fromDate) &&
-      (!toDate || invoice.date <= toDate) &&
+      (!fromDate || (invoice.date && invoice.date >= fromDate)) &&
+      (!toDate || (invoice.date && invoice.date <= toDate)) &&
       (!query || [invoice.invoice, invoice.branch, invoice.customer].join(" ").toLowerCase().includes(query)));
   }, [invoices, rows, deferredSearch, deferredCustomerFilters, deferredProductFilters, deferredBranchFilters, deferredSalesAccountFilters, classificationTypeFilters, yearFilter, monthFilter, fromDate, toDate]);
 
