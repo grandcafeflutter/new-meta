@@ -370,7 +370,9 @@ export default function ReportsPage() {
     const returnQuantity = relevantReturns.reduce((sum, row) => sum + quantity(row), 0);
     const returnTrend = group((row) => {
       const date = field(row, "DATE", "Date");
-      return year === "all" ? date.slice(0, 4) : month === "all" ? date.slice(0, 7) : date.slice(0, 10);
+      if (yearSelections.length !== 1) return date.slice(0, 4);
+      if (month === "all") return monthNames[Number(date.slice(5, 7)) - 1] ?? date.slice(0, 7);
+      return date.slice(8, 10);
     });
     const trend = salesReport.trend.map((entry) => ({ ...entry, sales: Number(entry.sales) - (returnTrend.get(String(entry.month)) ?? 0) }));
     const branchReturns = group((row) => filterValue(row, "BRANCH", "Branch"));
