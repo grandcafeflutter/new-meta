@@ -25,11 +25,19 @@ export async function GET(request: NextRequest) {
   const readAll = async (table: string, select = "*", filters = "") => {
     const rows: Record<string, unknown>[] = [];
     const pageSize = 1000;
-    for (let offset = 0; ; offset += pageSize) {
-      const page = await supabaseRest(table, undefined, `?select=${select}&limit=${pageSize}&offset=${offset}${filters}`);
-      const pageRows = Array.isArray(page) ? page as Record<string, unknown>[] : [];
-      rows.push(...pageRows);
-      if (pageRows.length < pageSize) break;
+    const batchSize = 6;
+    for (let offset = 0; ; offset += pageSize * batchSize) {
+      const pages = await Promise.all(Array.from({ length: batchSize }, (_, index) => {
+        const pageOffset = offset + (index * pageSize);
+        return supabaseRest(table, undefined, `?select=${select}&limit=${pageSize}&offset=${pageOffset}${filters}`);
+      }));
+      let reachedEnd = false;
+      for (const page of pages) {
+        const pageRows = Array.isArray(page) ? page as Record<string, unknown>[] : [];
+        rows.push(...pageRows);
+        if (pageRows.length < pageSize) reachedEnd = true;
+      }
+      if (reachedEnd) break;
     }
     return rows;
   };
