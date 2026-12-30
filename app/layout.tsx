@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ClarityAnalytics from "@/components/analytics/ClarityAnalytics";
 import AIAgentLauncher from "@/components/layout/AIAgentLauncher";
 import "./globals.css";
 
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <link rel="icon" href="/fav-logo-metal.png?v=2" type="image/png" />
       </head>
-      <body className="min-h-full flex flex-col">{children}<AIAgentLauncher /></body>
+      <body className="min-h-full flex flex-col"><ClarityAnalytics />{children}<AIAgentLauncher /></body>
     </html>
   );
 }
